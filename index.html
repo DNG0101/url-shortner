@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://*.workers.dev https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'; img-src 'self'">
 <title>ShortLink | Temporary URL shortener</title>
 <link rel="stylesheet" href="./assets/style.css">
+<script src="./assets/config.js" defer></script>
 <script src="./assets/app.js" defer></script>
 </head>
 <body>
 <main>
-<header><a href="./" class="brand">ShortLink<span>.</span></a><span class="tag">GitHub only</span></header>
+<header><a href="./" class="brand">ShortLink<span>.</span></a><span class="tag">No login</span></header>
 <section id="creator" class="panel" hidden>
 <p class="eyebrow">TEMPORARY LINKS</p>
 <h1>Make long links short.</h1>
@@ -22,11 +23,7 @@
 <label for="hours">Validity in hours</label>
 <div class="presets"><button type="button" data-hours="1">1h</button><button type="button" data-hours="6">6h</button><button type="button" data-hours="12">12h</button><button type="button" data-hours="24">24h</button><button type="button" data-hours="48">48h</button><button type="button" data-hours="72">72h</button><button type="button" data-hours="168">7 days</button></div>
 <input id="hours" type="number" value="24" min="1" max="8760" step="1" required>
-<details id="auth"><summary>GitHub authorization (required to create)</summary>
-<label for="token">Repository-scoped fine-grained access token</label>
-<input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token for this tab only">
-<p class="small">Select only DNG0101/url-shortner with Contents: Read and write. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create token</a>. Never commit it or share it. It is kept in memory only; reload clears it.</p>
-<button id="forget" type="button" class="secondary">Forget token</button></details>
+
 <p class="small warning">Destinations are public in GitHub and may remain in commit history after expiry. Do not shorten secret or private URLs.</p>
 <button id="submit" type="submit" class="primary">Shorten URL</button>
 </form>
@@ -35,5 +32,5 @@
 </section>
 <section id="redirect" class="panel" hidden><p class="eyebrow">SHORTLINK</p><h1 id="redirect-title">Opening link…</h1><p id="redirect-status" role="status" aria-live="polite" class="muted">Checking validity.</p><a href="./">Return to ShortLink</a></section>
 <noscript>This service requires JavaScript to create and open links.</noscript>
-<footer>JSON storage · Automatic expiration · No external backend</footer>
+<footer>GitHub JSON storage · Automatic expiration · No visitor login</footer>
 </main></body></html>
