@@ -15,9 +15,9 @@
 <p id="startup" role="status" class="small">Loading ShortLink. If this message remains, JavaScript may be unavailable or restricted. Contact your network administrator if access is blocked.</p>
 <section id="creator" class="panel" hidden>
 <p class="eyebrow">TEMPORARY LINKS</p>
-<h1>Create shareable links.</h1>
-<div class="result"><h2>Compact links (8 characters)</h2><p class="small">Create a true short code stored in GitHub JSON. This mode uses your existing GitHub account to run the creation workflow. Recipients do not need to sign in.</p><a href="https://github.com/DNG0101/url-shortner/actions/workflows/create-link.yml" target="_blank" rel="noopener noreferrer">Create a compact link in GitHub</a><p class="small">Select Run workflow, enter the destination and validity, then copy the short URL from the completed run summary.</p></div>
-<h2>Anonymous links (variable length)</h2>
+<h1>Create short links.</h1>
+<div class="result"><h2>Compact links (8 characters)</h2><p class="small">Create a true eight-character code stored in GitHub JSON. Active links open the destination directly in the recipient’s browser; no confirmation or recipient login is required. Creation uses your existing GitHub account.</p><a href="https://github.com/DNG0101/url-shortner/actions/workflows/create-link.yml" target="_blank" rel="noopener noreferrer">Create a compact link in GitHub</a><p class="small">Select Run workflow, enter the destination and validity, then copy the short URL from the completed run summary.</p></div>
+<details><summary>Optional anonymous links (variable length, not guaranteed short)</summary>
 <p class="muted">Compress a destination into a shareable link with your selected validity. Recipients see the full destination before deciding whether to continue. No account or token required.</p>
 <form id="create">
 <label for="url">Destination URL</label>
@@ -31,8 +31,9 @@
 </form>
 <div id="result" class="result" hidden><label for="short">Your generated URL</label><div class="copyrow"><input id="short" readonly><button id="copy" type="button">Copy</button></div><p id="expiry" class="small"></p><p id="length" class="small"></p><button id="export" type="button">Download record JSON</button><a id="open" target="_blank" rel="noopener noreferrer">Preview link</a></div>
 <p id="status" role="status" aria-live="polite"></p>
+</details>
 </section>
-<section id="redirect" class="panel" hidden><p class="eyebrow">SHORTLINK</p><h1 id="redirect-title">Check destination</h1><p id="redirect-status" role="status" aria-live="polite" class="muted">Checking validity.</p><div id="destination-preview" hidden><p class="small">Destination domain</p><p id="destination-host" class="destination-host"></p><p class="small">Full destination URL</p><p id="destination-url" class="destination-url"></p><p id="destination-expiry" class="small"></p><p id="destination-warning" class="small warning">Only continue if you recognize and trust this destination. ShortLink does not verify destination safety.</p><button id="continue" class="primary" type="button">Continue to destination</button></div><a href="./">Return to ShortLink</a></section>
+<section id="redirect" class="panel" hidden><p class="eyebrow">SHORTLINK</p><h1 id="redirect-title">Opening link…</h1><p id="redirect-status" role="status" aria-live="polite" class="muted">Checking validity.</p><div id="destination-preview" hidden><p class="small">Destination domain</p><p id="destination-host" class="destination-host"></p><p class="small">Full destination URL</p><p id="destination-url" class="destination-url"></p><p id="destination-expiry" class="small"></p><p id="destination-warning" class="small warning">Only continue if you recognize and trust this destination. ShortLink does not verify destination safety.</p><button id="continue" class="primary" type="button">Continue to destination</button></div><a href="./">Return to ShortLink</a></section>
 <noscript>This service requires JavaScript to create and open links.</noscript>
 <footer>GitHub only · No login · Browser-based expiration</footer>
 </main></body></html>

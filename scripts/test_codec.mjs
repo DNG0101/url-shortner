@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createLink,readLink,destination,LEGACY} from "../assets/codec.mjs";
+import {createLink,readLink,destination,LEGACY,resolveStoredLink} from "../assets/codec.mjs";
 const now=Date.UTC(2026,11,9);
 test("round trip and expiration boundary",async()=>{
  const r=await createLink("https://example.com/path?a=1",2,now);
@@ -28,4 +28,15 @@ test("uncompressed fallback",async()=>{
  const original=globalThis.CompressionStream;
  try{globalThis.CompressionStream=undefined;const r=await createLink("https://example.com",1,now);assert.equal(r.fragment[0],"u");assert.equal((await readLink(r.fragment,now)).url,"https://example.com/");}
  finally{globalThis.CompressionStream=original;}
+});
+
+test("stored compact code resolves directly only before expiry",()=>{
+ const expires=new Date(now+3600000).toISOString();
+ const row={id:"aB2xY7kQ",original_url:"https://example.com/path",expires_at:expires};
+ const db={version:1,urls:[row]};
+ assert.equal(resolveStoredLink(db,row.id,now).url,row.original_url);
+ assert.throws(()=>resolveStoredLink(db,row.id,now+3600000),e=>e.expired===true);
+ assert.throws(()=>resolveStoredLink(db,"missing1",now),e=>e.expired===true);
+ assert.throws(()=>resolveStoredLink({version:1,urls:[row,row]},row.id,now));
+ assert.throws(()=>resolveStoredLink({version:1,urls:[{...row,original_url:"javascript:alert(1)"}]},row.id,now));
 });

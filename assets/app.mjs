@@ -1,4 +1,4 @@
-import {createLink,readLink,destination,LEGACY} from "./codec.mjs";
+import {createLink,readLink,resolveStoredLink,LEGACY} from "./codec.mjs";
 const RAW="https://raw.githubusercontent.com/DNG0101/url-shortner/main/data/urls.json";
 const $=id=>document.getElementById(id);
 let busy=false,current=null,pendingDestination=null;
@@ -27,11 +27,12 @@ async function redirect(code){
       const res=await fetch(RAW+"?v="+Date.now(),{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});
       if(!res.ok)throw Error("Existing link database unavailable.");
       const db=await res.json();
-      if(db.version!==1||!Array.isArray(db.urls))throw Error("Invalid existing database.");
-      const record=db.urls.find(r=>r&&r.id===code);
-      if(!record||!(Date.parse(record.expires_at)>Date.now())){const e=Error("Link expired or not found.");e.expired=true;throw e;}
-      target=destination(record.original_url);
-      expiresAt=record.expires_at;
+      const record=resolveStoredLink(db,code);
+      if(!(Date.parse(record.expires_at)>Date.now())){const e=Error("Link expired.");e.expired=true;throw e;}
+      title.textContent="Opening destination…";
+      detail.textContent="Continuing in your browser.";
+      location.replace(record.url);
+      return;
     }else{const record=await readLink(code);target=record.url;expiresAt=record.expires_at;}
     const u=new URL(target);
     pendingDestination={url:u.href,expiresAt:Date.parse(expiresAt)};

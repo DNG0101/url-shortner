@@ -50,3 +50,14 @@ export async function readLink(fragment,now=Date.now()){
   const url=destination(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(4)));
   return {url,expires_at:new Date(expires).toISOString()};
 }
+
+export function resolveStoredLink(db,code,now=Date.now()){
+  if(!LEGACY.test(code)||!db||db.version!==1||!Array.isArray(db.urls))throw Error("Invalid link database or identifier.");
+  const records=db.urls.filter(r=>r&&r.id===code);
+  if(records.length>1)throw Error("Duplicate identifier in link database.");
+  const record=records[0];
+  if(!record||!(Date.parse(record.expires_at)>now)){
+    const e=Error("Link expired or not found.");e.expired=true;throw e;
+  }
+  return {url:destination(record.original_url),expires_at:record.expires_at};
+}
