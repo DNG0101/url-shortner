@@ -1,41 +1,54 @@
 name: Expired URL cleanup
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '2-57/5 * * * *'
   workflow_dispatch:
-permissions:
-  contents: write
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/cleanup.yml'
+permissions: {}
 concurrency:
   group: url-cleanup
   cancel-in-progress: false
 jobs:
   cleanup:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: main
-      - name: Test expiry rules
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
-      - name: Prune JSON with concurrent update recovery
+          fetch-depth: 0
+      - name: Validate and prune with conflict recovery
         shell: bash
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for attempt in 1 2 3 4 5; do
-            git fetch origin main
+            if ! git fetch origin main; then
+              sleep "$((attempt * 2))"
+              continue
+            fi
             git reset --hard origin/main
+            python3 -m unittest discover -s scripts -p 'test_*.py'
             python3 scripts/cleanup.py
             if git diff --quiet -- data/urls.json; then
-              echo 'No expired links to remove.'
+              echo 'No expired links to remove.' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            git add data/urls.json
+            git add -- data/urls.json
             git commit -m 'Remove expired short links'
-            if git push origin HEAD:main; then exit 0; fi
+            if git push origin HEAD:main; then
+              echo 'Expired records removed from current JSON.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             sleep "$((attempt * 2))"
           done
-          echo 'Concurrent updates prevented cleanup; next schedule will retry.'
+          echo '::error::Unable to push cleaned JSON after five attempts. The next schedule or manual run will retry.'
           exit 1
