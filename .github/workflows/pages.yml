@@ -6,8 +6,6 @@ on:
       - 'index.html'
       - 'assets/**'
       - 'scripts/**'
-      - 'worker/**'
-      - 'wrangler.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions: {}
@@ -32,9 +30,9 @@ jobs:
           set -euo pipefail
           test -s index.html
           test -s assets/style.css
-          node --check assets/app.js
-          node --check assets/config.js
-          node --test worker/index.test.mjs
+          node --check assets/app.mjs
+          node --check assets/codec.mjs
+          node --test scripts/test_codec.mjs
           python3 -m json.tool data/urls.json > /dev/null
           python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Check Pages publishing source
@@ -55,24 +53,11 @@ jobs:
         uses: actions/configure-pages@v6
       - name: Prepare public site
         shell: bash
-        env:
-          SHORTLINK_API_URL: ${{ vars.SHORTLINK_API_URL }}
         run: |
           set -euo pipefail
           mkdir -p _site/assets
           cp index.html _site/
-          cp assets/app.js assets/style.css assets/config.js _site/assets/
-          python3 - <<'PY'
-          import os, json
-          from urllib.parse import urlsplit
-          from pathlib import Path
-          value = os.environ.get('SHORTLINK_API_URL', '').strip()
-          if value:
-              u = urlsplit(value)
-              if u.scheme != 'https' or not (u.hostname or '').endswith('.workers.dev') or u.username or u.password or u.port or u.path not in ('','/') or u.query or u.fragment:
-                  raise SystemExit('Invalid SHORTLINK_API_URL')
-              Path('_site/assets/config.js').write_text('window.SHORTLINK_API = ' + json.dumps(value.rstrip('/')) + ';\n')
-          PY
+          cp assets/app.mjs assets/codec.mjs assets/style.css _site/assets/
           touch _site/.nojekyll
       - name: Upload public artifact
         uses: actions/upload-pages-artifact@v5

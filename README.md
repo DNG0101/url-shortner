@@ -1,26 +1,19 @@
-# ShortLink — anonymous temporary URLs
+# ShortLink — strictly GitHub only
 
-GitHub Pages hosts the site, GitHub JSON is the only persistent link database, and a small Cloudflare Worker provides anonymous creation and server-clock expiry checks. This is a deliberate exception to GitHub-only hosting. No visitor login, token, or account is needed. Cloudflare and GitHub free limits apply; this is for modest usage, not a high-volume commercial shortener.
+No external backend, no visitor login, no personal access token, no external API or paid service. GitHub Pages hosts the website. GitHub Actions handles deployment and cleanup of the existing repository JSON database.
 
-## One-time owner setup
+## Setup
+1. In GitHub repository Settings → Pages → Build and deployment, choose GitHub Actions as Source.
+2. In Actions, run Publish URL shortener on main if necessary.
+3. Open https://dng0101.github.io/url-shortner/ and enter a URL and validity (1–8760 whole hours).
 
-1. In repository Settings → Pages, select GitHub Actions as the publishing source.
-2. Create a fine-grained GitHub token restricted to DNG0101/url-shortner with Contents: Read and write only, set an expiration, and keep it private. Do not grant Workflows or other permissions.
-3. Sign in to a free Cloudflare account and register a workers.dev subdomain if prompted. In a local clone of this repository with Node.js installed, run:
-   - `npx wrangler@4 login`
-   - `npx wrangler@4 deploy`
-   - `npx wrangler@4 secret put GITHUB_TOKEN` (paste the GitHub token only at the private prompt)
-   The wrangler.json file declares all three rate limiting bindings. Stay on the Free plan. Never commit credentials.
-4. Verify `https://YOUR-WORKER.workers.dev/health` (use the actual URL printed by Wrangler) returns configured:true. The health check verifies bindings exist, not GitHub permissions.
-5. In GitHub repository Settings → Secrets and variables → Actions → Variables, create the **repository variable SHORTLINK_API_URL** with the actual HTTPS Worker origin, e.g. https://url-shortner-api.YOUR-SUBDOMAIN.workers.dev (no path). It is public, not a credential. Alternatively set assets/config.js to the same origin and commit.
-6. Run Publish URL shortener from the Actions tab. Open https://dng0101.github.io/url-shortner/ and test creating a harmless example.com link. No authorization field appears.
-7. Rotate the Worker secret when the GitHub token expires. Redeploy the Worker after backend code changes using the same Wrangler deploy command.
+## Anonymous links
+The browser encodes a UTC expiry timestamp and the normalized destination into the URL fragment, using native DEFLATE compression when it reduces size and uncompressed base64url otherwise. Modern browsers can decode and redirect without any credentials or network database lookup. The UI shows actual length before and after. Some links are longer than their original destinations; these are self-contained share links, not guaranteed Bitly-style aliases. The expiry is evaluated against the reader's browser clock and is not signed or enforced by a server. It can be altered by editing/re-encoding the link. No sensitive URLs should be used.
 
-## Behavior
-- Anonymous POST /api/links accepts URL and validity hours (1–8760), validates, generates a 96-bit random code, stores the UTC creation and expiry times in data/urls.json using the GitHub Contents API with blob SHA conflict retries, and returns success only after confirmed storage.
-- Generated share URLs use https://dng0101.github.io/url-shortner/#CODE. GitHub Pages uses the Worker GET /api/links/CODE for server-clock expiry validation and redirects in the browser. Before backend configuration, existing links still use the old public JSON and browser-clock fallback; creation is disabled.
-- GitHub Actions prunes expired records approximately every five minutes (not guaranteed), and creation also prunes them. No separate database. The Worker caps new JSON snapshots at 250 KB to limit CPU and API usage; existing records are not truncated.
-- Per-IP create limit 5/minute, per-location aggregate create limit 10/minute, read limit 60/minute/IP. Cloudflare limits are approximate and local to a location, not a global anti-abuse guarantee. CORS restricts browser access to the official Pages origin but is not authentication. Monitor usage, abuse, and token expiration; disable the Worker if needed.
-- Public URLs and old Git history are visible. Expiration blocks normal redirects, not access to a destination already known. Do not shorten confidential URLs or URLs containing secrets. No URL preview or server-side fetching of user destinations. No guarantee that destinations are safe.
-- API and repository limits mean this is a small-scale service. Network errors or rate limits can delay or prevent creation; uncertain write results may leave an orphaned record until expiry.
-- Tests: `node --test worker/index.test.mjs` and `python3 -m unittest discover -s scripts -p 'test_*.py'`.
+New anonymous records cannot be written to GitHub automatically: the Pages host is static and GitHub write operations require credentials. Users may download the generated record as JSON. No external database, browser token, local storage, or hidden credential is used.
+
+## Existing GitHub JSON
+The pre-existing data/urls.json remains unchanged by the migration. Existing 16-character codes continue to resolve against that public GitHub file and expire according to their stored timestamps. The cleanup workflow prunes expired existing records approximately every five minutes, subject to GitHub scheduling. Removing entries from current JSON does not erase previous Git history. New self-contained links have no repository record for cleanup.
+
+## Validation
+Run node --test scripts/test_codec.mjs and python3 -m unittest discover -s scripts -p 'test_*.py'. Pages builds validate these before deployment. GitHub's free usage limits and terms apply.
