@@ -1,0 +1,41 @@
+name: Expired URL cleanup
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: url-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Test expiry rules
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Prune JSON with concurrent update recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            python3 scripts/cleanup.py
+            if git diff --quiet -- data/urls.json; then
+              echo 'No expired links to remove.'
+              exit 0
+            fi
+            git add data/urls.json
+            git commit -m 'Remove expired short links'
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          echo 'Concurrent updates prevented cleanup; next schedule will retry.'
+          exit 1
