@@ -1,0 +1,66 @@
+name: Create compact short URL
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Public destination HTTP(S) URL (do not enter secrets)
+        required: true
+        type: string
+      hours:
+        description: Validity hours (1–8760)
+        required: true
+        default: '24'
+        type: string
+permissions: {}
+concurrency:
+  group: url-database-write
+  cancel-in-progress: false
+jobs:
+  create:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Create and persist compact code
+        env:
+          LINK_URL: ${{ inputs.url }}
+          LINK_HOURS: ${{ inputs.hours }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LINK_CODE="$(python3 -c 'import secrets; print(secrets.token_urlsafe(6))')"
+          export LINK_CREATED="$(python3 -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())')"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            if ! git fetch origin main; then
+              sleep "$((attempt * 2))"
+              continue
+            fi
+            git reset --hard origin/main
+            python3 -m unittest discover -s scripts -p 'test_*.py'
+            python3 scripts/create_link.py
+            if git diff --quiet -- data/urls.json; then
+              break
+            fi
+            git add -- data/urls.json
+            git commit -m 'Create compact short URL'
+            if git push origin HEAD:main; then
+              break
+            fi
+            if [[ "$attempt" == 5 ]]; then
+              echo "::error::Unable to persist short URL after five attempts."
+              exit 1
+            fi
+            sleep "$((attempt * 2))"
+          done
+          # Confirm the code is present in the remote branch, including uncertain push outcomes.
+          git fetch origin main
+          git show origin/main:data/urls.json | python3 -c 'import json, os, sys; d=json.load(sys.stdin); assert any(r["id"]==os.environ["LINK_CODE"] and r["original_url"]==os.environ["LINK_URL"] for r in d["urls"])'
+          printf '## Compact URL\n\nhttps://dng0101.github.io/url-shortner/#%s\n\nValidity: %s hours. Public GitHub JSON caching may delay availability briefly.\n' "$LINK_CODE" "$LINK_HOURS" >> "$GITHUB_STEP_SUMMARY"

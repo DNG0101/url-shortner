@@ -10,7 +10,7 @@ on:
       - '.github/workflows/cleanup.yml'
 permissions: {}
 concurrency:
-  group: url-cleanup
+  group: url-database-write
   cancel-in-progress: false
 jobs:
   cleanup:

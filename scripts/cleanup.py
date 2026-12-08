@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DB = Path("data/urls.json")
-CODE = re.compile(r"[A-Za-z0-9_-]{16}")
+CODE = re.compile(r"(?:[A-Za-z0-9_-]{8}|[A-Za-z0-9_-]{16})")
 
 def timestamp(value):
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))

@@ -1,6 +1,6 @@
 const MAX=4096, MAX_PAYLOAD=MAX+4;
 const BASE64=/^[A-Za-z0-9_-]+$/;
-export const LEGACY=/^[A-Za-z0-9_-]{16}$/;
+export const LEGACY=/^(?:[A-Za-z0-9_-]{8}|[A-Za-z0-9_-]{16})$/;
 export function destination(value){
   if(typeof value!=="string"||value.length>MAX)throw Error("Invalid or oversized URL.");
   const u=new URL(value);
