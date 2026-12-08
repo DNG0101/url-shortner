@@ -6,6 +6,7 @@ on:
       - 'index.html'
       - 'assets/**'
       - 'scripts/**'
+      - '.nojekyll'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions: {}
@@ -20,6 +21,8 @@ jobs:
     permissions:
       contents: read
       pages: read
+    outputs:
+      mode: ${{ steps.source.outputs.mode }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,28 +33,41 @@ jobs:
           set -euo pipefail
           test -s index.html
           test -s assets/style.css
+          test -f .nojekyll
           node --check assets/app.mjs
           node --check assets/codec.mjs
           node --test scripts/test_codec.mjs
           python3 -m json.tool data/urls.json > /dev/null
           python3 -m unittest discover -s scripts -p 'test_*.py'
-      - name: Check Pages publishing source
+      - name: Detect configured Pages publishing mode
+        id: source
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! source_type="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')"; then
-            echo "::error::Enable GitHub Pages in Settings > Pages and choose GitHub Actions as Source, then rerun this workflow."
+          if ! config="$(gh api "repos/$GITHUB_REPOSITORY/pages")"; then
+            echo "::error::Pages configuration is unavailable. Enable Pages in repository Settings > Pages."
             exit 1
           fi
-          if [[ "$source_type" != "workflow" ]]; then
-            echo "::error::Change Settings > Pages > Source to GitHub Actions, then rerun."
+          mode="$(jq -r '.build_type // ""' <<< "$config")"
+          branch="$(jq -r '.source.branch // ""' <<< "$config")"
+          folder="$(jq -r '.source.path // ""' <<< "$config")"
+          echo "Pages mode: $mode; source: $branch $folder"
+          if [[ "$mode" == "workflow" ]]; then
+            echo "mode=workflow" >> "$GITHUB_OUTPUT"
+          elif [[ "$mode" == "legacy" && "$branch" == "main" && "$folder" == "/" ]]; then
+            echo "mode=branch" >> "$GITHUB_OUTPUT"
+            echo 'Native branch publishing is configured for main / (root).' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Unsupported Pages source ($mode, $branch, $folder). Select GitHub Actions or Deploy from a branch: main / (root)."
             exit 1
           fi
       - name: Configure Pages
+        if: steps.source.outputs.mode == 'workflow'
         uses: actions/configure-pages@v6
-      - name: Prepare public site
+      - name: Prepare public artifact
+        if: steps.source.outputs.mode == 'workflow'
         shell: bash
         run: |
           set -euo pipefail
@@ -60,11 +76,13 @@ jobs:
           cp assets/app.mjs assets/codec.mjs assets/style.css _site/assets/
           touch _site/.nojekyll
       - name: Upload public artifact
+        if: steps.source.outputs.mode == 'workflow'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
     needs: build
+    if: needs.build.outputs.mode == 'workflow'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -77,3 +95,47 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+  verify-branch-publication:
+    needs: build
+    if: needs.build.outputs.mode == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Request native Pages build when manually dispatched
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"; then
+            echo "::warning::GitHub did not accept a manual build request. Checking the published files instead."
+          fi
+      - name: Verify actual published website files
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://dng0101.github.io/url-shortner'
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          for attempt in $(seq 1 15); do
+            match=true
+            for file in index.html assets/app.mjs assets/codec.mjs assets/style.css; do
+              if ! curl --fail --silent --show-error --proto '=https' --max-time 5 -o "$scratch/content" "$base/$file?revision=$GITHUB_SHA" || ! cmp -s "$file" "$scratch/content"; then
+                match=false
+                break
+              fi
+            done
+            if [[ "$match" == true ]]; then
+              echo "Verified all four published files at $base against this commit." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "$attempt" != 15 ]]; then sleep 10; fi
+          done
+          echo "::error::Native Pages publication is not yet verified. Check the repository Pages build run and publishing source."
+          exit 1
