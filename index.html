@@ -12,10 +12,11 @@
 <body>
 <main>
 <header><a href="./" class="brand">ShortLink<span>.</span></a><span class="tag">GitHub only</span></header>
+<p id="startup" role="status" class="small">Loading ShortLink. If this message remains, JavaScript may be unavailable or restricted. Contact your network administrator if access is blocked.</p>
 <section id="creator" class="panel" hidden>
 <p class="eyebrow">TEMPORARY LINKS</p>
 <h1>Create shareable links.</h1>
-<p class="muted">Compress a destination into a shareable link with your selected validity. No account or token required.</p>
+<p class="muted">Compress a destination into a shareable link with your selected validity. Recipients see the full destination before deciding whether to continue. No account or token required.</p>
 <form id="create">
 <label for="url">Destination URL</label>
 <input id="url" type="url" placeholder="https://example.com/your-long-url" required maxlength="4096" autocomplete="off">
@@ -26,10 +27,10 @@
 <p class="small warning">New links contain the destination and expiry in the link itself, not in GitHub JSON. Expiry is checked by the browser and can be altered by someone editing the link. Do not use confidential URLs.</p>
 <button id="submit" type="submit" class="primary">Shorten URL</button>
 </form>
-<div id="result" class="result" hidden><label for="short">Your generated URL</label><div class="copyrow"><input id="short" readonly><button id="copy" type="button">Copy</button></div><p id="expiry" class="small"></p><p id="length" class="small"></p><button id="export" type="button">Download record JSON</button><a id="open" target="_blank" rel="noopener noreferrer">Open link</a></div>
+<div id="result" class="result" hidden><label for="short">Your generated URL</label><div class="copyrow"><input id="short" readonly><button id="copy" type="button">Copy</button></div><p id="expiry" class="small"></p><p id="length" class="small"></p><button id="export" type="button">Download record JSON</button><a id="open" target="_blank" rel="noopener noreferrer">Preview link</a></div>
 <p id="status" role="status" aria-live="polite"></p>
 </section>
-<section id="redirect" class="panel" hidden><p class="eyebrow">SHORTLINK</p><h1 id="redirect-title">Opening link…</h1><p id="redirect-status" role="status" aria-live="polite" class="muted">Checking validity.</p><a href="./">Return to ShortLink</a></section>
+<section id="redirect" class="panel" hidden><p class="eyebrow">SHORTLINK</p><h1 id="redirect-title">Check destination</h1><p id="redirect-status" role="status" aria-live="polite" class="muted">Checking validity.</p><div id="destination-preview" hidden><p class="small">Destination domain</p><p id="destination-host" class="destination-host"></p><p class="small">Full destination URL</p><p id="destination-url" class="destination-url"></p><p id="destination-expiry" class="small"></p><p id="destination-warning" class="small warning">Only continue if you recognize and trust this destination. ShortLink does not verify destination safety.</p><button id="continue" class="primary" type="button">Continue to destination</button></div><a href="./">Return to ShortLink</a></section>
 <noscript>This service requires JavaScript to create and open links.</noscript>
 <footer>GitHub only · No login · Browser-based expiration</footer>
 </main></body></html>
